@@ -100,12 +100,12 @@ impl Fixture<'_> {
             if locked {
                 self.env
                     .storage()
-                    .instance()
+                    .temporary()
                     .set(&DataKey::ReentrancyGuard, &true);
             } else {
                 self.env
                     .storage()
-                    .instance()
+                    .temporary()
                     .remove(&DataKey::ReentrancyGuard);
             }
         });
@@ -113,7 +113,10 @@ impl Fixture<'_> {
 
     fn reentrancy_guard_set(&self) -> bool {
         self.env.as_contract(&self.escrow.address, || {
-            self.env.storage().instance().has(&DataKey::ReentrancyGuard)
+            self.env
+                .storage()
+                .temporary()
+                .has(&DataKey::ReentrancyGuard)
         })
     }
 }

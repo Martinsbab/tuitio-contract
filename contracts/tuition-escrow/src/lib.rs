@@ -862,16 +862,16 @@ impl TuitionEscrow {
 
     fn enter_token_transfer(env: &Env) -> Result<(), EscrowError> {
         let key = DataKey::ReentrancyGuard;
-        if env.storage().instance().has(&key) {
+        if env.storage().temporary().has(&key) {
             return Err(EscrowError::Reentrancy);
         }
-        env.storage().instance().set(&key, &true);
+        env.storage().temporary().set(&key, &true);
         Self::bump_instance(env);
         Ok(())
     }
 
     fn exit_token_transfer(env: &Env) {
-        env.storage().instance().remove(&DataKey::ReentrancyGuard);
+        env.storage().temporary().remove(&DataKey::ReentrancyGuard);
     }
 
     fn pay(env: &Env, token_id: &Address, to: &Address, amount: i128) {
