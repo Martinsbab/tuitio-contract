@@ -31,7 +31,6 @@ enum TokenKey {
     Balance(Address),
     Callback,
     CallbackError,
-    CallbackCount,
 }
 
 #[contracttype]
@@ -75,13 +74,6 @@ impl CallbackToken {
             .unwrap_or(0)
     }
 
-    pub fn callback_count(env: Env) -> u32 {
-        env.storage()
-            .persistent()
-            .get(&TokenKey::CallbackCount)
-            .unwrap_or(0)
-    }
-
     pub fn transfer(env: Env, from: Address, to: Address, amount: i128) {
         let from_key = TokenKey::Balance(from);
         let from_balance: i128 = env.storage().persistent().get(&from_key).unwrap_or(0);
@@ -102,14 +94,6 @@ impl CallbackToken {
         {
             // Clear the callback first so a broken guard cannot recurse forever.
             env.storage().persistent().remove(&TokenKey::Callback);
-            let count: u32 = env
-                .storage()
-                .persistent()
-                .get(&TokenKey::CallbackCount)
-                .unwrap_or(0);
-            env.storage()
-                .persistent()
-                .set(&TokenKey::CallbackCount, &(count + 1));
 
             // The host blocks direct cross-contract re-entry before contract
             // code runs, so simulate a runtime that allows it by invoking the
@@ -138,7 +122,6 @@ struct Fixture {
     token: CallbackTokenClient<'static>,
     sponsor: Address,
     school_payout: Address,
-    escrow_address: Address,
     grant_id: u64,
 }
 
@@ -191,7 +174,6 @@ fn setup() -> Fixture {
         token,
         sponsor,
         school_payout,
-        escrow_address: escrow_id,
         grant_id,
     }
 }
@@ -206,10 +188,9 @@ fn nested_release_during_token_transfer_is_blocked_by_reentrancy_guard() {
         .ledger()
         .with_mut(|ledger| ledger.timestamp = now + WINDOW + 1);
 
-    f.token.set_callback(&f.escrow_address, &f.grant_id, &0);
+    f.token.set_callback(&f.escrow.address, &f.grant_id, &0);
     f.escrow.release_term(&f.grant_id, &0);
 
-    assert_eq!(f.token.callback_count(), 1);
     assert_eq!(
         f.token.callback_error(),
         EscrowError::Reentrancy as u32,
@@ -221,7 +202,7 @@ fn nested_release_during_token_transfer_is_blocked_by_reentrancy_guard() {
         "the outer release must pay exactly once"
     );
     assert_eq!(
-        f.token.balance(&f.escrow_address),
+        f.token.balance(&f.escrow.address),
         TERM_AMOUNT,
         "one term remains escrowed for the second term"
     );

@@ -861,6 +861,8 @@ impl TuitionEscrow {
     }
 
     fn enter_token_transfer(env: &Env) -> Result<(), EscrowError> {
+        // Temporary storage is visible across nested call frames; instance
+        // storage is cached per frame and may not be visible on re-entry.
         let key = DataKey::ReentrancyGuard;
         if env.storage().temporary().has(&key) {
             return Err(EscrowError::Reentrancy);
